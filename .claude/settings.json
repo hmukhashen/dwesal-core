@@ -11,6 +11,16 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'SERVICE: Core. Start the first reply of this session with \"Core:\" and start the session title with \"Core\" (set_session_title).'"
+          }
+        ]
+      }
     ]
   }
 }
