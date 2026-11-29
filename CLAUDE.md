@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Replies to the maintainer: 3 lines max, answer first. No summaries, recaps or explanations unless asked. Never ask to confirm routine steps; just do them.**
+
 ## Project overview
 
 Open BSP API — a multi-tenant WhatsApp Business Platform integration built with
