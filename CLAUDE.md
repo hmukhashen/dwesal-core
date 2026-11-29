@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Service name: Core.** Start the first reply of every session with «Core:» and start the session title with «Core». In a session with several repos, list each repo's service name.
+
 ## Project overview
 
 Open BSP API — a multi-tenant WhatsApp Business Platform integration built with
