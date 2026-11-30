@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-**Replies to the maintainer: 3 lines max, answer first. No summaries, recaps or explanations unless asked. Never ask to confirm routine steps; just do them.**
+**Replies to the maintainer: 3 lines max, answer first. No summaries, recaps or
+explanations unless asked. Never ask to confirm routine steps; just do them.**
 
 ## Project overview
 
