@@ -12,6 +12,7 @@ import {
   type AgentProtocolHandler,
   type AgentRowWithExtra,
   contextHeaders,
+  failedTurnNote,
   normalizeToolName,
   type RequestContext,
   type ResponseContext,
@@ -231,6 +232,10 @@ export class ResponsesHandler
   private toResponseInput(row: MessageRow): ResponseInputItem {
     const part = row.content as Part & ToolInfo;
     const role = row.agent_id === this.context.agent.id ? "assistant" : "user";
+
+    const note = failedTurnNote(row, this.context.agent.id);
+
+    if (note) return { role: "user", content: note };
 
     if (part.tool?.provider === "local") {
       const name = ["label" in part.tool && part.tool.label, part.tool.name]
@@ -540,14 +545,20 @@ export class ResponsesHandler
       >;
     };
 
-    if (!args.messages?.length) {
+    // A text with nothing in it has nothing to send: dropped, and a call left
+    // with none is the empty list, no reply.
+    const messages = (args.messages ?? []).filter(
+      (msg) => msg.type !== "text" || msg.text?.trim(),
+    );
+
+    if (!messages.length) {
       log.info("Respond called with empty messages. No response to user.");
       return [];
     }
 
     const outgoing: MessageInsert[] = [];
 
-    for (const msg of args.messages) {
+    for (const msg of messages) {
       if (msg.type === "text") {
         outgoing.push({
           organization_id: conversation.organization_id,

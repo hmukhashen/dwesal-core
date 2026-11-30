@@ -213,7 +213,17 @@ type ButtonPart = DataPart<"button", ButtonMessage["button"]>;
  */
 type OutgoingInteractivePart = DataPart<"interactive", OutgoingInteractive>;
 
-type TemplatePart = DataPart<"template", Template>;
+/**
+ * A WhatsApp template. `data` is what Meta receives; the rest is the template
+ * as the contact sees it, filled in at insert from the account's copy of its
+ * templates (public.whatsapp_templates): the body in `text`, beside the
+ * header (a text, or the kind of media), footer and buttons.
+ */
+type TemplatePart = DataPart<"template", Template> & {
+  header?: string | { type: "image" | "video" | "document" | "location" };
+  footer?: string;
+  buttons?: { type: string; title: string }[]; // quick_reply, url, phone_number...
+};
 
 /**
  * A medium that arrived without its bytes: the Cloud API sends this when it
@@ -281,13 +291,15 @@ export type SharePart = DataPart<"share", {
  * A comment on one of the account's posts or reels, filed in the commenter's
  * conversation. `external_id` is the service's comment id, and a reply in the
  * comment's thread names its parent in `re_message_id`, as any reply does.
- * `post` is what was commented: always its id, and its link and caption when
- * the service gave them.
+ * `post` is what was commented: always its id, and its link, caption and
+ * cover (`thumbnail`, a stored image's uri) when the service gave them.
  *
  * Outgoing, it is the account answering in public, under the comment its
- * `re_message_id` names (TikTok, up to 1,200 characters). A text naming a
- * comment answers in private instead: on Instagram, one DM per comment,
- * within 7 days of it; TikTok answers a commenter only in public.
+ * `re_message_id` names (TikTok, up to 1,200 characters). On Instagram a
+ * comment also opens a window for one DM to its author, within 7 days of it,
+ * which Instagram addresses by the comment: that DM is a text naming it, and
+ * answers nothing. TikTok has no such window, and refuses a text naming a
+ * comment.
  */
 export type CommentPart =
   & DataPart<"comment", {
@@ -296,6 +308,7 @@ export type CommentPart =
       item_id: string;
       url?: string;
       title?: string;
+      thumbnail?: string;
     };
   }>
   & { text: string };

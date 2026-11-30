@@ -50,10 +50,9 @@ import {
   guardedByHooks,
 } from "./permission.ts";
 import { PERMISSION_NOTES } from "./modes.ts";
-import { createLookup } from "../supabase/functions/_shared/inbox.ts";
+import { describeSession, sendReply } from "./core.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import process from "node:process";
-import type { OutgoingMessageInsert } from "./types.ts";
 
 // Safety net — keep serving on unhandled errors
 process.on("unhandledRejection", (reason) => {
@@ -133,81 +132,18 @@ async function handleReply(
   org: Org,
   args: Record<string, unknown>,
 ): Promise<{ content: { type: "text"; text: string }[] }> {
-  const conversationId = args.conversation_id as string;
-  const text = args.text as string;
-  const replyTo = args.reply_to as string | undefined;
-
-  if (!conversationId) throw new Error("conversation_id is required");
-  if (!text) throw new Error("text is required");
-
-  // A reply names what it answers by the service's id for it (a local row,
-  // which has none, by its own id); Slack posts it in that message's thread.
-  let re_message_id: string | undefined;
-
-  if (replyTo) {
-    const { data: answered } = await supabase
-      .from("messages")
-      .select("id, external_id")
-      .eq("organization_id", org.orgId)
-      .eq("conversation_id", conversationId)
-      .eq("id", replyTo)
-      .maybeSingle()
-      .throwOnError();
-
-    if (!answered) {
-      throw new Error(`Message ${replyTo} not found in this conversation`);
-    }
-
-    re_message_id = answered.external_id ?? answered.id;
-  }
-
-  // The conversation says where the message goes: its service, the account
-  // that holds it, and the peer.
-  const { data: conv } = await supabase
-    .from("conversations")
-    .select("service, organization_address, address, name")
-    .eq("organization_id", org.orgId)
-    .eq("id", conversationId)
-    .maybeSingle()
-    .throwOnError();
-
-  if (!conv) throw new Error(`Conversation ${conversationId} not found`);
-
-  const to = conv.name ??
-    (await createLookup(supabase).contact(
-      { ...conv, organization_id: org.orgId },
-      conv.address,
-    )).name;
-  await approveReply(ui, `${to} on ${conv.service}`, text);
-
-  const insert: OutgoingMessageInsert = {
-    organization_id: org.orgId,
-    conversation_id: conversationId,
-    service: conv.service,
-    organization_address: conv.organization_address,
-    conversation_address: conv.address,
-    sender_address: null,
-    // Sent as the signed-in member: Slack posts it with their own identity.
-    agent_id: org.agentId,
-    content: {
-      version: "1",
-      type: "text",
-      kind: "text",
-      text,
-      ...(re_message_id && { re_message_id }),
+  const service = await sendReply(
+    supabase,
+    org,
+    {
+      conversationId: args.conversation_id as string,
+      text: args.text as string,
+      replyTo: args.reply_to as string | undefined,
     },
-  };
+    (to, text) => approveReply(ui, to, text),
+  );
 
-  // The dispatch trigger routes it to the service (same as open-bsp-ui).
-  const { error } = await supabase.from("messages").insert(insert);
-
-  if (error) {
-    throw new Error(
-      `insert failed: ${error.message}${error.hint ? ` (${error.hint})` : ""}`,
-    );
-  }
-
-  return { content: [{ type: "text", text: `queued on ${conv.service}` }] };
+  return { content: [{ type: "text", text: `queued on ${service}` }] };
 }
 
 // ── MCP Server ──────────────────────────────────────────────────────────
@@ -409,7 +345,7 @@ mcp.setRequestHandler(ListToolsRequestSchema, async () => {
           reply_to: {
             type: "string",
             description:
-              "The message this answers (an inbox line's id): on Slack the reply goes into its thread, elsewhere it quotes it. Omit to write in the main timeline",
+              "The message this answers (an inbox line's id): on Slack the reply goes into its thread, elsewhere it quotes it. A comment is answered in public, under it, only this way. Omit to write in the main timeline (on Instagram, with the window closed, that is the one message the contact's latest comment opens it for)",
           },
         },
         required: ["conversation_id", "text"],
@@ -647,11 +583,8 @@ async function signOut(): Promise<void> {
 
 function status(): string {
   const { checkEvery } = loadConfig();
-  const list = [...accounts.values()].map((a) => `${a.service} ${a.label}`);
   return [
-    authedAs ? `Signed in as ${authedAs}.` : "Not signed in.",
-    `Organization: ${org ? org.orgName : "none"}.`,
-    `Accounts: ${list.join(", ") || "none connected"}.`,
+    ...describeSession(authedAs, org, accounts),
     `Checking: ${checkEvery ? `every ${checkEvery}` : "when the user asks"}.`,
     "Permission mode: in /config (search OpenBSP).",
   ].join("\n");

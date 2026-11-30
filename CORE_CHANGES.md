@@ -63,15 +63,19 @@ here with why, so it can be dropped once upstream has an equivalent.
   WhatsApp > Configuration > Webhook fields).
 - Upstream candidate: yes (a generic "forward unknown fields as logs").
 
-## Template list follows Meta's paging
+## Template copies use the system user token too
 
-- File: `supabase/functions/whatsapp-management/templates.ts` (`listTemplates`).
-- Change: asks for 100 templates per page and follows `paging.next` up to 20
-  pages (2,000 templates); answers `{ data }`, plus `paging` only when pages
-  were left unread.
-- Why: the list returned Meta's first page only (25 templates), so a WABA with
-  more never showed the rest in DWESAL.
-- Upstream candidate: yes.
+- Files: `supabase/functions/_shared/whatsapp_templates.ts`
+  (`syncWabaTemplates`), `supabase/functions/whatsapp-dispatcher/index.ts`
+  (`copyTemplatesIfMissing` gets the token the send uses).
+- Change: an account without its own `extra.access_token` syncs its template
+  copy (`public.whatsapp_templates`) with `META_SYSTEM_USER_ACCESS_TOKEN`.
+- Why: upstream's copy (2026-11-30) checks every template message at insert
+  against it, and skipped accounts without a token, so DWESAL's numbers, which
+  have none, would never get a copy refreshed by Meta's template events. The
+  earlier local "template list follows Meta's paging" change was dropped:
+  upstream's `fetchAllTemplates` follows every page.
+- Upstream candidate: yes, same as the management fallback above.
 
 ## Number health read: `PUT /whatsapp-management/number`
 
@@ -177,8 +181,8 @@ here with why, so it can be dropped once upstream has an equivalent.
 - File: `supabase/functions/_shared/types/whatsapp_webhook_payload_types.ts`
   (`FORWARDED_WABA_FIELDS`, `WebhookValueWabaEvent`).
 - Change: `account_alerts`, `account_review_update`,
-  `business_capability_update` and `security` join the forwarded fields, so
-  they become `logs` rows like the number and template events.
+  `business_capability_update` and `security` join the forwarded fields, so they
+  become `logs` rows like the number and template events.
 - Why: DWESAL shows them in its Meta alerts screen and notifies the office
   managers (old Wesal did); the Meta app must subscribe these fields.
 - Upstream candidate: yes, with the other forwarded fields.

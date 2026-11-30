@@ -28,6 +28,7 @@ import { whatsappToMarkdown } from "../_shared/markdown.ts";
 import { handleAccountUpdate } from "./account_update.ts";
 import { forwardUserPreferences, forwardWabaEvent } from "./forward_events.ts";
 import { FORWARDED_WABA_FIELDS } from "../_shared/types/whatsapp_webhook_payload_types.ts";
+import { syncWabaTemplates } from "../_shared/whatsapp_templates.ts";
 
 const API_VERSION = "v24.0";
 const VERIFY_TOKEN = Deno.env.get("WHATSAPP_VERIFY_TOKEN");
@@ -83,6 +84,23 @@ function collectOrgAddresses(payload: MetaWebhookPayload): Array<string> {
 
   return Array.from(addresses);
 }
+
+// Concurrent batches lock the same rows: a history import arrives as parallel
+// chunks, and a message for a new contact creates its conversation from the
+// insert trigger. Taken in key order, one batch waits for the other instead of
+// the two deadlocking.
+function byKey<T>(key: (row: T) => string) {
+  return (a: T, b: T) => {
+    const [ka, kb] = [key(a), key(b)];
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  };
+}
+
+const byMessageKey = byKey<MessageInsert>((m) =>
+  `${m.organization_id}|${m.organization_address}|${
+    m.conversation_address ?? ""
+  }|${m.external_id ?? ""}`
+);
 
 Deno.serve(async (request) => {
   switch (request.method) {
@@ -552,9 +570,20 @@ async function processMessage(request: Request): Promise<Response> {
 
   for (const entry of payload.entry) {
     const waba_id = entry.id; // WhatsApp business account ID (WABA ID)
+    let templatesChanged = false;
 
     for (const { value, field } of entry.changes) {
       log.info(`WhatsApp ${field} payload`, value);
+
+      // A template was approved, rejected, paused, edited or recategorized:
+      // the organizations' copies are re-read, once for the whole entry.
+      if (
+        field === "message_template_status_update" ||
+        field === "message_template_components_update" ||
+        field === "template_category_update"
+      ) {
+        templatesChanged = true;
+      }
 
       if (field === "account_update") {
         // Partner and app events name their WABA in waba_info — entry.id is
@@ -1138,6 +1167,8 @@ async function processMessage(request: Request): Promise<Response> {
         }
       }
     }
+
+    if (templatesChanged) await syncWabaTemplates(client, waba_id);
   }
 
   const orgSummary = Array.from(orgAddressMap.entries()).map((
@@ -1192,6 +1223,10 @@ async function processMessage(request: Request): Promise<Response> {
           ca,
         ]),
       ).values(),
+    ).sort(
+      byKey<ContactAddressInsert>((ca) =>
+        `${ca.organization_id}|${ca.organization_address}|${ca.service}|${ca.address}`
+      ),
     );
 
     const { error: contactsError } = await client
@@ -1237,7 +1272,7 @@ async function processMessage(request: Request): Promise<Response> {
 
     const { error } = await client
       .from("messages")
-      .upsert(rows, { onConflict: "external_id" });
+      .upsert(rows.toSorted(byMessageKey), { onConflict: "external_id" });
 
     if (error) {
       log.error(`Failed to upsert ${label}`, {

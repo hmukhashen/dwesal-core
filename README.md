@@ -205,6 +205,20 @@ asks you, one question at a time in the terminal, about Google or GitHub sign-in
 connecting accounts and how often it checks. No visit to the web app is needed.
 See [`plugin/README.md`](plugin/README.md) for full documentation.
 
+## CLI
+
+The same from any terminal, script or agent with a shell, without Claude Code:
+
+```bash
+npx @openbsp/cli login
+openbsp inbox
+openbsp reply <conversation> "Sí, nos queda uno."
+openbsp api "/rest/v1/conversations?select=id,name&limit=5"
+```
+
+It signs in in the browser, or takes an organization's API key in
+`OPENBSP_API_KEY`. See [`cli/README.md`](cli/README.md).
+
 ## Description
 
 OpenBSP API is a multi-tenant platform that connects to the official WhatsApp
@@ -669,6 +683,12 @@ Step 4: Configure the WhatsApp Business Account webhook
    - `smb_app_state_sync`
    - `smb_message_echoes`
    - `user_id_update`
+   - `message_template_status_update`
+   - `message_template_components_update`
+   - `template_category_update`
+
+   The three template fields keep the organizations' copies of their templates
+   current, which template messages are checked against and rendered from.
 
 > Optionally, test the configuration so far. In the `messages` subscription
 > section, click **Test**. You should see the request in Supabase > Project >
@@ -906,6 +926,10 @@ instagram_business_manage_comments
 We request this permission to show the comments on a business's posts and reels
 in its inbox, and to answer them: in public, under the comment, or in private,
 with a direct message to the person who commented.
+
+#### Screen recording
+
+https://github.com/user-attachments/assets/b7232324-8769-4914-87c2-8b8db804147a
 
 </details>
 

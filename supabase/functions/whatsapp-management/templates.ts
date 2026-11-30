@@ -1,4 +1,14 @@
-import type { Database, TemplateData } from "../_shared/supabase.ts";
+import {
+  createUnsecureClient,
+  type Database,
+  type TemplateData,
+} from "../_shared/supabase.ts";
+import {
+  fetchAllTemplates,
+  MetaError,
+  saveTemplates,
+  syncTemplates,
+} from "../_shared/whatsapp_templates.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as log from "../_shared/logger.ts";
 import { HTTPException } from "jsr:@hono/hono/http-exception";
@@ -6,8 +16,6 @@ import { ContentfulStatusCode } from "jsr:@hono/hono/utils/http-status";
 import { applyHeaderSample, type HeaderSample } from "./header_sample.ts";
 
 const API_VERSION = "v24.0";
-const TEMPLATE_PAGE_SIZE = 100;
-const MAX_TEMPLATE_PAGES = 20;
 
 export async function getBusinessCredentials(
   client: SupabaseClient<Database>,
@@ -48,6 +56,28 @@ export async function getBusinessCredentials(
   };
 }
 
+// The organization's copy follows each change; best-effort, since the change
+// itself is done.
+async function resync(
+  organization_id: string,
+  waba_id: string,
+  access_token: string,
+) {
+  await syncTemplates(
+    createUnsecureClient(),
+    organization_id,
+    waba_id,
+    access_token,
+  ).catch((error) =>
+    log.warn("Could not sync the WhatsApp templates", {
+      organization_id,
+      waba_id,
+      error: error instanceof Error ? error.message : error,
+    })
+  );
+}
+
+/** Every template of the account, which refreshes the organization's copy. */
 export async function listTemplates(
   client: SupabaseClient<Database>,
   organization_id: string,
@@ -59,36 +89,25 @@ export async function listTemplates(
     organization_address,
   );
 
-  // Meta answers with the edge envelope, { data, paging }; every page is
-  // followed (up to MAX_TEMPLATE_PAGES) so a WABA with many templates is
-  // listed whole. `paging` is passed on only when pages were left unread.
-  const data: TemplateData[] = [];
-  let url: string | null =
-    `https://graph.facebook.com/${API_VERSION}/${waba_id}/message_templates?limit=${TEMPLATE_PAGE_SIZE}`;
-  let paging: { next?: string } | undefined;
-  for (let page = 0; url && page < MAX_TEMPLATE_PAGES; page++) {
-    const response: Response = await fetch(url, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${access_token}` },
-    });
-
-    if (!response.ok) {
-      throw new HTTPException(response.status as ContentfulStatusCode, {
+  const data = await fetchAllTemplates(waba_id, access_token).catch((error) => {
+    throw error instanceof MetaError
+      ? new HTTPException(error.status as ContentfulStatusCode, {
         message: "Could not fetch templates",
-        cause: await response.json().catch(() => ({})),
-      });
-    }
+        cause: error.body,
+      })
+      : error;
+  });
 
-    const body = await response.json() as {
-      data?: TemplateData[];
-      paging?: { next?: string };
-    };
-    data.push(...(body.data ?? []));
-    paging = body.paging;
-    url = body.paging?.next ?? null;
-  }
+  await saveTemplates(createUnsecureClient(), organization_id, waba_id, data)
+    .catch((error) =>
+      log.warn("Could not save the WhatsApp templates", {
+        organization_id,
+        waba_id,
+        error: error instanceof Error ? error.message : error,
+      })
+    );
 
-  return url ? { data, paging } : { data };
+  return { data };
 }
 
 export async function fetchTemplate(
@@ -174,7 +193,9 @@ export async function createTemplate(
     });
   }
 
-  return await response.json();
+  const created = await response.json();
+  await resync(organization_id, waba_id, access_token);
+  return created;
 }
 
 export async function editTemplate(
@@ -186,7 +207,7 @@ export async function editTemplate(
 ): Promise<{
   success: boolean;
 }> {
-  const { access_token } = await getBusinessCredentials(
+  const { waba_id, access_token } = await getBusinessCredentials(
     client,
     organization_id,
     organization_address,
@@ -219,7 +240,9 @@ export async function editTemplate(
     });
   }
 
-  return await response.json();
+  const updated = await response.json();
+  await resync(organization_id, waba_id, access_token);
+  return updated;
 }
 
 export async function deleteTemplate(
@@ -257,5 +280,7 @@ export async function deleteTemplate(
     });
   }
 
-  return await response.json();
+  const deleted = await response.json();
+  await resync(organization_id, waba_id, access_token);
+  return deleted;
 }
