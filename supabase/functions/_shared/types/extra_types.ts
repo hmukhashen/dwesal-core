@@ -81,6 +81,23 @@ export type TikTokOrganizationAddressExtra = {
   onboarding_token_id?: string | null;
 };
 
+// address = the Facebook Page id. A Page token issued from a long-lived user
+// token does not expire; it dies only when revoked (Graph error 190). The token
+// key accepts null so a disconnect can clear it through the merge_update
+// trigger.
+export type MessengerOrganizationAddressExtra = {
+  page_id?: string;
+  name?: string; // the Page's name
+  picture?: string | null; // https url of the Page's picture
+  username?: null;
+  access_token?: string | null; // Page access token
+  // The Facebook user who connected it: Meta's deauthorize callback names
+  // the user, not the Page.
+  connected_by_user_id?: string;
+  scopes?: string[];
+  onboarding_token_id?: string | null;
+};
+
 // organizations_addresses.issue: what the service broke, when it was the
 // service and not a member — a WhatsApp Web device logged out or barred, a
 // token that died, a WhatsApp Business account Meta unshared, deleted,
@@ -124,7 +141,8 @@ export type OrganizationAddressExtra =
   | WhatsAppOrganizationAddressExtra
   | InstagramOrganizationAddressExtra
   | SlackOrganizationAddressExtra
-  | TikTokOrganizationAddressExtra;
+  | TikTokOrganizationAddressExtra
+  | MessengerOrganizationAddressExtra;
 
 /**
  * Only the service role writes this on every service but `local` — RLS grants
@@ -207,6 +225,14 @@ export type TikTokContactAddressExtra = {
   name_fetched_at?: string;
 };
 
+export type MessengerContactAddressExtra = {
+  name?: string; // first and last name, or the commenter's name
+  profile_picture_url?: string;
+  // ISO timestamp — set on every fetch (success or failure) so the TTL guard
+  // suppresses retries until the refresh window elapses.
+  name_fetched_at?: string;
+};
+
 export type SlackContactAddressExtra = {
   name?: string;
   picture?: string;
@@ -223,7 +249,8 @@ export type ContactAddressExtra =
   | WhatsAppContactAddressExtra
   | InstagramContactAddressExtra
   | SlackContactAddressExtra
-  | TikTokContactAddressExtra;
+  | TikTokContactAddressExtra
+  | MessengerContactAddressExtra;
 
 // The display name of a contacts_addresses row: the name the user saved in
 // the service's address book (synced) wins over the name the contact set for

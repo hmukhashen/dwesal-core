@@ -11,6 +11,7 @@ const SERVICE: Record<string, string> = {
   "whatsapp-web": "WhatsApp Web",
   instagram: "Instagram",
   tiktok: "TikTok",
+  messenger: "Facebook Messenger",
   slack: "Slack",
 };
 
@@ -27,6 +28,10 @@ function label(row: AddressRow) {
     phone_number?: string;
     username?: string;
   };
+  // A Facebook Page goes by its name.
+  if (row.service === "messenger") {
+    return (row.extra as { name?: string } | null)?.name ?? row.address;
+  }
   if (row.service === "instagram" || row.service === "tiktok") {
     return extra.username ? `@${extra.username}` : row.address;
   }
@@ -132,9 +137,11 @@ function cause(row: AddressRow, issue: OrganizationAddressIssue) {
         APPEAL,
       ];
     case "expired":
-      return row.service === "instagram"
+      return row.service === "instagram" || row.service === "messenger"
         ? [
-          "Instagram's access expired or was revoked, as happens after a password change.",
+          `${
+            SERVICE[row.service]
+          }'s access expired or was revoked, as happens after a password change.`,
           "Messages can't be sent until it's reconnected.",
         ]
         : [
@@ -145,6 +152,8 @@ function cause(row: AddressRow, issue: OrganizationAddressIssue) {
       return [
         row.service === "instagram"
           ? "OpenBSP was removed from the Instagram account's settings."
+          : row.service === "messenger"
+          ? "OpenBSP was removed from the Facebook account's business integrations."
           : row.service === "slack"
           ? "OpenBSP was removed from the Slack workspace, or its access revoked."
           : (issue.detail && REMOVED[issue.detail]) ||

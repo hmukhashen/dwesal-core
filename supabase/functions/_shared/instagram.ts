@@ -19,8 +19,10 @@ export async function flagExpiredToken(
   client: SupabaseClient,
   organization_id: string,
   address: string,
+  // Messenger's Page tokens die the same way (Graph error 190).
+  service: "instagram" | "messenger" = "instagram",
 ): Promise<void> {
-  log.error(`Instagram token dead for ${address}; flagging it expired`);
+  log.error(`${service} token dead for ${address}; flagging it expired`);
 
   const issue: OrganizationAddressIssue = { reason: "expired" };
 
@@ -28,7 +30,7 @@ export async function flagExpiredToken(
     .from("organizations_addresses")
     .update({ issue })
     .eq("organization_id", organization_id)
-    .eq("service", "instagram")
+    .eq("service", service)
     .eq("address", address)
     .eq("status", "connected")
     .throwOnError();

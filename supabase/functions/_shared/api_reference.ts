@@ -66,7 +66,7 @@ Add header \`Accept: application/vnd.pgrst.object+json\` to get a single object 
 
 All tables are scoped by \`organization_id\` via Row Level Security (RLS).
 
-**Services** (the \`service\` enum): whatsapp (Cloud API), whatsapp-web, instagram, tiktok, slack, local (the team's internal chat); discord and teams are reserved.
+**Services** (the \`service\` enum): whatsapp (Cloud API), whatsapp-web, instagram, tiktok, messenger (Facebook Pages), slack, local (the team's internal chat); discord and teams are reserved.
 Addresses are the service's own ids: a phone number or a group JID (\`…@g.us\`) on whatsapp-web; a phone number on whatsapp (whose account address is Meta's phone number ID); an Instagram-scoped user id; TikTok's ids; Slack team, user and channel ids.
 
 ### organizations
@@ -135,7 +135,7 @@ Addresses are the service's own ids: a phone number or a group JID (\`…@g.us\`
 Types: text, file, data. Kinds vary by type (text: text/caption; file: audio/image/video/document/sticker; data: location/contacts/reaction/share/poll/template/media_placeholder/unsupported).
 \`content.internal: true\` marks a record-only row (AI tool traces, errors): never dispatched, not part of the conversation.
 
-**Text limits:** an outgoing text (or caption) longer than its service sends is refused at insert — whatsapp 4096 (caption 1024), instagram 1000, tiktok 6000, slack 40000, whatsapp-web 65536 characters. \`POST /rest/v1/rpc/text_limit\` with \`{"service": "...", "type": "text"|"file"}\` returns it. Split longer texts into several messages.
+**Text limits:** an outgoing text (or caption) longer than its service sends is refused at insert — whatsapp 4096 (caption 1024), instagram 1000, tiktok 6000, messenger 2000, slack 40000, whatsapp-web 65536 characters. \`POST /rest/v1/rpc/text_limit\` with \`{"service": "...", "type": "text"|"file"}\` returns it. Split longer texts into several messages.
 
 ### organizations_addresses
 | Column | Type | Notes |
@@ -144,7 +144,7 @@ Types: text, file, data. Kinds vary by type (text: text/caption; file: audio/ima
 | service | service | PK |
 | address | text | PK (the account's id on the service) |
 | agent_id | uuid | owner of a personal account; null = the org's shared inbox |
-| extra | jsonb | whatsapp: phone_number, verified_name, waba_id; instagram/tiktok: username, name; slack: team_name |
+| extra | jsonb | whatsapp: phone_number, verified_name, waba_id; instagram/tiktok: username, name; messenger: name (the Page's); slack: team_name |
 | status | text | connected, disconnected |
 | issue | jsonb | what the service broke ({reason, until?, detail?}), null while it works |
 | created_at | timestamptz | default: now() |

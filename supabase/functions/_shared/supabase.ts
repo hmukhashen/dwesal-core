@@ -106,6 +106,8 @@ export type {
   LocalSpecialToolConfig,
   LocalSQLToolConfig,
   Memory,
+  MessengerContactAddressExtra,
+  MessengerOrganizationAddressExtra,
   OrganizationAddressExtra,
   OrganizationExtra,
   PreprocessingConfig,
@@ -148,6 +150,17 @@ export type {
   InstagramReplyTo,
   InstagramWebhookPayload,
 } from "./types/instagram_webhook_payload_types.ts";
+export type {
+  MessengerAttachment,
+  MessengerAttachmentType,
+  MessengerChange,
+  MessengerEntry,
+  MessengerEvent,
+  MessengerFeedValue,
+  MessengerMessage,
+  MessengerReferral,
+  MessengerWebhookPayload,
+} from "./types/messenger_webhook_payload_types.ts";
 export type {
   TikTokCommentEvent,
   TikTokDirectMessage,

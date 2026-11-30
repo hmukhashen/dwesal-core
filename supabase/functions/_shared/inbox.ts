@@ -31,9 +31,11 @@ const AUTHORS_NAMED = 3;
 const WINDOW_HOURS: Record<string, number> = {
   whatsapp: 24,
   instagram: 24,
+  messenger: 24,
   tiktok: 48,
 };
-// On Instagram a comment opens a window of its own: one DM, for 7 days.
+// On Instagram and Messenger a comment opens a window of its own: one DM,
+// for 7 days.
 const COMMENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // How far back a conversation is read to tell how it can be written to.
 const REACH_ROWS = 50;
@@ -261,7 +263,10 @@ export async function readReach(
   const comment = rows.find((r) => r.sender_address && r.kind === "comment");
   if (!comment) return { open: false, until };
 
-  if (service === "instagram" && comment.external_id) {
+  if (
+    (service === "instagram" || service === "messenger") &&
+    comment.external_id
+  ) {
     const privateUntil = Date.parse(comment.timestamp) + COMMENT_WINDOW_MS;
     // The DM that went out through it; a failed one did not.
     const spent = rows.some((r) =>
@@ -337,7 +342,8 @@ export async function replyContent(
       : { version: "1", type: "text", kind: "text", text, re_message_id };
   }
 
-  const reach = conversation.service === "instagram"
+  const reach = conversation.service === "instagram" ||
+      conversation.service === "messenger"
     ? await readReach(
       supabase,
       organization_id,

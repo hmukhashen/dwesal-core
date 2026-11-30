@@ -4,7 +4,7 @@
 -- where the service sets none we enforce (local, discord, teams; Instagram's
 -- comments), and for other data parts, whose text is not what is sent.
 --
--- Instagram and TikTok attachments have no caption, so their dispatchers send
+-- Instagram, TikTok and Messenger attachments have no caption, so their dispatchers send
 -- it as a text after the file, and it takes the text limit. Slack truncates
 -- past its limit rather than refusing.
 --
@@ -17,12 +17,16 @@ immutable
 set search_path to ''
 as $$
   select case
-    when type = 'comment' then case service when 'tiktok' then 1200 end
+    when type = 'comment' then case service
+      when 'tiktok' then 1200
+      when 'messenger' then 8000
+    end
     when type not in ('text', 'file') then null
     else case service
       when 'whatsapp' then case type when 'file' then 1024 else 4096 end
       when 'instagram' then 1000
       when 'tiktok' then 6000
+      when 'messenger' then 2000
       when 'slack' then 40000
       when 'whatsapp-web' then 65536
     end

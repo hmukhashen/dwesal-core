@@ -281,7 +281,7 @@ export type ReactionPart = DataPart<"reaction", {
 // `item_id`, which is what sending one takes — and TikTok only sends the
 // account's own posts.
 export type SharePart = DataPart<"share", {
-  type: "ig_post" | "ig_reel" | "reel" | "tiktok_post";
+  type: "ig_post" | "ig_reel" | "reel" | "tiktok_post" | "fb_post";
   url: string;
   title?: string;
   item_id?: string;

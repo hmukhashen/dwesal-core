@@ -78,7 +78,7 @@ const MAX_THUMBNAIL_SIZE = 5 * 1000 * 1000;
 export async function storePostThumbnail(
   client: SupabaseClient,
   organization_id: string,
-  service: "instagram" | "tiktok",
+  service: "instagram" | "tiktok" | "messenger",
   item_id: string,
   url: string | undefined,
 ): Promise<string | undefined> {

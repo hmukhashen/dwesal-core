@@ -59,6 +59,21 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 entrypoint = "./functions/tiktok-dispatcher/index.ts"
 
+[functions.messenger-management]
+verify_jwt = false
+import_map = "./functions/deno.json"
+entrypoint = "./functions/messenger-management/index.ts"
+
+[functions.messenger-webhook]
+verify_jwt = false
+import_map = "./functions/deno.json"
+entrypoint = "./functions/messenger-webhook/index.ts"
+
+[functions.messenger-dispatcher]
+verify_jwt = false
+import_map = "./functions/deno.json"
+entrypoint = "./functions/messenger-dispatcher/index.ts"
+
 [functions.media-preprocessor]
 verify_jwt = false
 import_map = "./functions/deno.json"

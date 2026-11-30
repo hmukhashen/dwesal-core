@@ -457,17 +457,18 @@ Deno.serve(async (req) => {
     return result;
   };
 
-  // AN INSTAGRAM COMMENT GETS A DM
+  // AN INSTAGRAM OR FACEBOOK COMMENT GETS A DM
   //
   // A comment opens a window for one DM to its author, which Instagram
   // addresses by the comment: the first text said names it in re_message_id,
   // and goes out through it. Someone who only commented can be written to no
   // other way.
 
-  let commentToAnswer = incoming.service === "instagram" &&
+  let commentToAnswer =
+    (incoming.service === "instagram" || incoming.service === "messenger") &&
       incoming.content.kind === "comment"
-    ? incoming.external_id ?? undefined
-    : undefined;
+      ? incoming.external_id ?? undefined
+      : undefined;
 
   const answeringComment = <T extends MessageInsert>(messages: T[]) =>
     messages.map((message) => {

@@ -186,3 +186,44 @@ here with why, so it can be dropped once upstream has an equivalent.
 - Why: DWESAL shows them in its Meta alerts screen and notifies the office
   managers (old Wesal did); the Meta app must subscribe these fields.
 - Upstream candidate: yes, with the other forwarded fields.
+
+## Facebook Messenger channel (`messenger`)
+
+- Files: `supabase/functions/messenger-management/` (`index.ts`, `login.ts`),
+  `messenger-webhook/index.ts`, `messenger-dispatcher/index.ts`,
+  `_shared/types/messenger_webhook_payload_types.ts`; touched
+  `_shared/types/extra_types.ts` (`MessengerOrganizationAddressExtra`,
+  `MessengerContactAddressExtra`), `_shared/supabase.ts`, `_shared/db_types.ts`,
+  `_shared/instagram.ts` (`flagExpiredToken` takes the service),
+  `_shared/media.ts`, `_shared/types/message_types.ts` (`fb_post`),
+  `_shared/inbox.ts` (24 h window, a comment's private reply),
+  `_shared/api_reference.ts`, `agent-client/index.ts` (a Facebook comment gets
+  a DM like an Instagram one), `notifications/connection_email.ts`,
+  `supabase/config.toml`, schemas `01_types.sql` and
+  `02_functions/02-05_text_limits.sql`; migrations
+  `20261130120000_messenger_service.sql` (enum value) and
+  `20261130120100_messenger_text_limits.sql` (text 2000, caption sent as a
+  following text so 2000 too, comment 8000). `plugin/dist` rebundled.
+- Change: Facebook Pages connect through Facebook Login on the platform's Meta
+  app (`META_APP_ID`/`META_APP_SECRET`). `messenger-management`:
+  `GET /authorize-url`, `POST /signup {organization_id, code, redirect_uri}` →
+  `{addresses: [...]}` (every granted Page with a MESSAGING or MANAGE task, one
+  row each, address = Page id, extra `{page_id, name, picture, access_token,
+  connected_by_user_id, scopes}`; a Page token from a long-lived user token does
+  not expire, so no refresh cron; `feed` is subscribed when the Page allows it),
+  `DELETE /signup {organization_id, page_id}` (unsubscribes, clears the token),
+  `POST /deauthorize` and `/data-deletion` (signed_request names the Facebook
+  user; matched on `extra.connected_by_user_id`). `messenger-webhook` (object
+  `page`, signature with `META_APP_SECRET`, verify token
+  `MESSENGER_VERIFY_TOKEN` else `WHATSAPP_VERIFY_TOKEN`): messages, echoes,
+  postbacks, reactions, referrals, deliveries, read watermarks (≤50 earlier
+  messages each), and `feed` comments as `{type: data, kind: comment, data:
+  {post: {type: fb_post, item_id, url, title, thumbnail}}}` with external_id =
+  the comment id. `messenger-dispatcher`: texts (`messaging_type: RESPONSE`),
+  files by signed URL with the caption as a following text, reactions, private
+  replies (`recipient.comment_id`, 7 days), public replies
+  (`POST /{comment}/comments`), mark_seen and typing. Graph error 190 flags the
+  Page `expired`.
+- Why: Messenger is a DWESAL inbox channel (Deepora playbook 1.33); upstream has
+  no Messenger channel yet.
+- Upstream candidate: yes, a new channel modelled on Instagram's.
